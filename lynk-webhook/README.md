@@ -17,6 +17,15 @@ Setiap produk punya baris sendiri di tabel `public.products`:
 - `LYNK_PRODUCT_TITLE` sekarang hanya cadangan kalau tabel `products` gagal dibaca.
 - Cara termudah menambah produk: aplikasi **Peluncur produk digital** di Claude.
 
+### Kunci penuh website materi (Cloudflare Worker)
+
+Aplikasi Peluncur produk (tab **Kunci website**) membuat kode Worker berisi halaman materi + penjaga pintu:
+
+1. Tanpa cookie → dikirim ke `login/?p=<slug>&gate=1`.
+2. Halaman login (kalau sudah login dan memiliki produk) mengantar balik ke `access_url?t=<access_token>`.
+3. Worker memeriksa token ke Supabase (`/auth/v1/user` dan `products` lewat RLS), lalu memberi cookie bertanda tangan (HMAC) selama 30 hari dan menghapus `t` dari alamat.
+4. Kalau pemeriksaan gagal → `login/?p=<slug>&gate=1&err=1` (tanpa mengantar otomatis lagi, supaya tidak berputar).
+
 Setiap ada pembelian yang sudah dibayar di Lynk.id, webhook ini otomatis membuat akun login di Supabase untuk pembeli.
 
 ## URL Webhook

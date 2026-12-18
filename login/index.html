@@ -72,7 +72,13 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
   // Link per produk: /login/?p=<slug>. Tanpa ?p, pembeli melihat semua kelas miliknya.
   // Daftar produk dan link kelasnya ada di tabel public.products. Link kelas hanya
   // dikirim ke akun yang sudah membeli produk itu (dijaga RLS di Supabase).
-  const slug = (new URLSearchParams(location.search).get("p") || "").trim().toLowerCase();
+  const params = new URLSearchParams(location.search);
+  const slug = (params.get("p") || "").trim().toLowerCase();
+  // gate=1: pembeli dikirim balik oleh "penjaga pintu" website kelas (Cloudflare Worker).
+  // Halaman ini lalu mengantar pembeli kembali dengan tiket login sekali pakai (?t=...).
+  // err=1: penjaga pintu gagal memeriksa tiket, jadi jangan otomatis mengantar lagi.
+  const gate = params.get("gate") === "1";
+  const gateErr = params.get("err") === "1";
 
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
@@ -97,6 +103,15 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
     const { data: owned, error } = await sb.from("products").select("slug, title, access_url").order("created_at");
     const list = (owned || []).filter((p) => safeUrl(p.access_url));
     const target = slug ? list.find((p) => p.slug === slug) : (list.length === 1 ? list[0] : null);
+    if (target && gate && !gateErr) {
+      const { data: s } = await sb.auth.getSession();
+      if (s.session) {
+        const u = new URL(target.access_url);
+        u.searchParams.set("t", s.session.access_token);
+        location.replace(u.toString());
+        return;
+      }
+    }
     if (redirect && target) { location.href = target.access_url; return; }
 
     const name = user.user_metadata?.full_name || "";
@@ -110,7 +125,8 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
       box.appendChild(a);
     }
     const none = $("none");
-    if (error) { none.hidden = false; none.textContent = "Daftar kelas belum bisa dimuat. Coba muat ulang halaman ini."; }
+    if (gateErr && target) { none.hidden = false; none.textContent = "Aksesmu belum bisa dipastikan. Tunggu sebentar, lalu tekan tombol Buka di atas."; }
+    else if (error) { none.hidden = false; none.textContent = "Daftar kelas belum bisa dimuat. Coba muat ulang halaman ini."; }
     else if (slug && !target) {
       none.hidden = false;
       none.textContent = (wantedTitle ? "Akun ini belum memiliki " + wantedTitle + ". " : "Akun ini belum memiliki produk ini. ")
