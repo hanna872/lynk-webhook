@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Login Member</title>
+<title>Login · Fashion Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#11131a);--card:light-dark(#fff,#1b1e28);--ink:light-dark(#151823,#eef0f5);--muted:light-dark(#5d6475,#a3a9b8);--line:light-dark(#d9dce4,#2e3241);--blue:#1f3fbf;--red:#e0313b}
+:root{color-scheme:light dark;--bg:light-dark(#f5efe9,#1a1716);--card:light-dark(#fbf8f5,#24201e);--ink:light-dark(#1c1a19,#f3ede7);--muted:light-dark(#6f6660,#b5aba3);--line:light-dark(#e0d5cb,#3a3330);--blue:light-dark(#1c1a19,#f3ede7);--red:#b47c72}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{height:8px;background:linear-gradient(90deg,var(--blue) 0 33.3%,#fff 33.3% 66.6%,var(--red) 66.6%)}
+header{padding:18px 24px;border-bottom:1px solid var(--line);font:500 22px/1 "Cormorant Garamond",serif;letter-spacing:.2em}header small{display:block;font:400 11px/1.6 Jost,sans-serif;letter-spacing:.18em;color:var(--muted);margin-top:4px}
 main{display:grid;place-items:center;padding:32px 16px}
-.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:0 10px 40px rgb(0 0 0 / .06)}
-h1{font-size:32px;line-height:1.1;margin:0 0 6px;font-weight:700}
+.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);padding:36px 28px}
+h1{font:500 44px/1.05 "Cormorant Garamond",serif;margin:0 0 8px}h1 em{color:var(--red)}
 p.sub{margin:0 0 24px;color:var(--muted)}
 label{display:block;font-weight:500;margin:16px 0 6px}
-input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink)}
 input:focus{outline:3px solid color-mix(in srgb,var(--blue) 35%,transparent);border-color:var(--blue)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:8px;cursor:pointer}
 .hint{font-size:14px;color:var(--muted);margin-top:6px}
-button.main{width:100%;margin-top:24px;min-height:48px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.main{width:100%;margin-top:24px;min-height:52px;border:0;background:var(--ink);color:var(--bg);font:500 14px Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;cursor:pointer}
 button.main:disabled{opacity:.6;cursor:wait}
-button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer}
+button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .msg{margin-top:16px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
 .msg.err{display:block;background:color-mix(in srgb,var(--red) 12%,transparent);color:light-dark(#a3141c,#ff8a90)}
 .member h1{font-size:28px}
@@ -33,11 +33,11 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
 </style>
 </head>
 <body>
-<header></header>
+<header>FASHION STUDIO<small>GRAMMAR CHALLENGE · FRANÇAIS A1</small></header>
 <main>
   <section class="card" id="loginView">
-    <h1>Login Member</h1>
-    <p class="sub">Masuk untuk mengakses materi yang sudah kamu beli.</p>
+    <h1>Bienvenue, <em>membre</em></h1>
+    <p class="sub">Masuk untuk memulai Fashion Studio Grammar Challenge.</p>
     <form id="form" novalidate>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" placeholder="email yang dipakai saat checkout" required>
@@ -67,7 +67,7 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
 {
   const SUPABASE_URL = "https://anjblaomwfalotnqrnhl.supabase.co";
   const SUPABASE_KEY = "sb_publishable_BuOEpIRh5s357RDJUtyXQg_WDDT33rn"; // publishable key: aman ditaruh di halaman publik
-  const REDIRECT_URL = ""; // isi jika setelah login mau diarahkan ke halaman lain, contoh: "https://domainkamu.com/materi"
+  const REDIRECT_URL = "https://hidden-cell-cf12.hanna-6a4.workers.dev/"; // isi jika setelah login mau diarahkan ke halaman lain, contoh: "https://domainkamu.com/materi"
 
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
