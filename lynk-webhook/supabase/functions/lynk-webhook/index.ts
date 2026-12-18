@@ -52,6 +52,34 @@ Deno.serve(async (req) => {
     return json(400, { ok: false, error: "Invalid JSON" });
   }
 
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+
+  // 0) Proses ulang order lama (dipanggil dari database lewat public.reprocess_order).
+  //    Dipakai untuk pembeli yang membayar sebelum produknya dikunci.
+  let oldId: number | null = null;
+  if (payload?.reprocess_ref_id) {
+    const token = req.headers.get("x-reprocess-token") ?? "";
+    const { data: okToken } = await supabase.rpc("check_reprocess_token", { p_token: token });
+    if (!token || okToken !== true) return json(401, { ok: false, error: "Invalid reprocess token" });
+    const { data: old } = await supabase.from("lynk_orders").select("id, raw, status")
+      .eq("ref_id", String(payload.reprocess_ref_id)).maybeSingle();
+    if (!old || !["ignored_product", "error"].includes(old.status)) {
+      return json(200, { ok: false, error: "order tidak bisa diproses ulang" });
+    }
+    payload = old.raw;
+    oldId = old.id;
+  }
+  const reprocess = oldId !== null;
+  // Order baru ditambahkan; order yang diproses ulang diperbarui di baris lamanya.
+  const save = (row: Record<string, unknown>) =>
+    oldId !== null
+      ? supabase.from("lynk_orders").update({ note: null, user_id: null, ...row }).eq("id", oldId)
+      : supabase.from("lynk_orders").insert(row);
+
   const data = payload?.data ?? {};
   const md = data?.message_data ?? {};
   const refId: string = String(md?.refId ?? "");
@@ -61,7 +89,7 @@ Deno.serve(async (req) => {
   // 1) Verifikasi signature: sha256(grandTotal + refId + message_id + merchantKey)
   const received = req.headers.get("X-Lynk-Signature") ?? "";
   const expected = await sha256Hex(String(grandTotal) + refId + messageId + merchantKey);
-  if (!received || !safeEqual(received.toLowerCase(), expected)) {
+  if (!reprocess && (!received || !safeEqual(received.toLowerCase(), expected))) {
     console.warn("Signature tidak valid untuk refId", refId);
     return json(401, { ok: false, error: "Invalid signature" });
   }
@@ -70,12 +98,6 @@ Deno.serve(async (req) => {
   if (payload?.event !== "payment.received" || data?.message_action !== "SUCCESS") {
     return json(200, { ok: true, ignored: "event bukan payment.received SUCCESS" });
   }
-
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
 
   const email = String(md?.customer?.email ?? "").trim().toLowerCase();
   const name = String(md?.customer?.name ?? "").trim();
@@ -97,7 +119,7 @@ Deno.serve(async (req) => {
   // 3) Cegah order yang sama diproses dua kali (Lynk bisa retry)
   const { data: existing } = await supabase
     .from("lynk_orders").select("status").eq("ref_id", refId).maybeSingle();
-  if (existing) return json(200, { ok: true, duplicate: true, status: existing.status });
+  if (existing && !reprocess) return json(200, { ok: true, duplicate: true, status: existing.status });
 
   // 4) Cek produk yang dibeli terhadap daftar produk di tabel public.products
   const { data: prods, error: prodErr } = await supabase
@@ -107,26 +129,26 @@ Deno.serve(async (req) => {
     console.error("Gagal membaca tabel products:", prodErr.message);
     const wanted = (Deno.env.get("LYNK_PRODUCT_TITLE") ?? "").split(",").map(norm).filter(Boolean);
     if (!wanted.length || !titles.some((t) => wanted.includes(norm(t)))) {
-      await supabase.from("lynk_orders").insert({ ...baseRow, status: "error", note: "tabel products tidak terbaca" });
+      await save({ ...baseRow, status: "error", note: "tabel products tidak terbaca" });
       return json(500, { ok: false, error: "products table unavailable" });
     }
   } else {
     matched = (prods ?? []).filter((p: any) => p.active && titles.some((t) => norm(t) === norm(p.title)));
     if (!matched.length) {
-      await supabase.from("lynk_orders").insert({ ...baseRow, status: "ignored_product" });
+      await save({ ...baseRow, status: "ignored_product" });
       return json(200, { ok: true, ignored: "produk tidak terdaftar", titles });
     }
   }
 
   if (!email) {
-    await supabase.from("lynk_orders").insert({ ...baseRow, status: "error", note: "email kosong" });
+    await save({ ...baseRow, status: "error", note: "email kosong" });
     return json(200, { ok: false, error: "email kosong" });
   }
 
   // 5) Password = N digit terakhir no HP (default 6, minimal Supabase 6 karakter)
   const digits = Math.max(4, Number(Deno.env.get("PASSWORD_DIGITS") ?? "6") || 6);
   if (phoneDigits.length < digits) {
-    await supabase.from("lynk_orders").insert({ ...baseRow, status: "error", note: "no HP terlalu pendek" });
+    await save({ ...baseRow, status: "error", note: "no HP terlalu pendek" });
     return json(200, { ok: false, error: "no HP terlalu pendek untuk password" });
   }
   const password = phoneDigits.slice(-digits);
@@ -167,7 +189,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  await supabase.from("lynk_orders").insert({ ...baseRow, user_id: userId, status, note });
+  await save({ ...baseRow, user_id: userId, status, note });
 
   return json(200, { ok: status !== "error", status, ref_id: refId });
 });
