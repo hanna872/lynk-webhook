@@ -21,7 +21,7 @@ input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid 
 input:focus{outline:3px solid color-mix(in srgb,var(--blue) 35%,transparent);border-color:var(--blue)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:8px;cursor:pointer}
 .hint{font-size:14px;color:var(--muted);margin-top:6px}
-button.main{width:100%;margin-top:24px;min-height:52px;border:0;background:var(--ink);color:var(--bg);font:500 14px Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;cursor:pointer}
+button.main,a.main{width:100%;margin-top:24px;min-height:52px;border:0;background:var(--ink);color:var(--bg);font:500 14px Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;cursor:pointer}
 button.main:disabled{opacity:.6;cursor:wait}
 button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .msg{margin-top:16px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
@@ -55,9 +55,8 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
   <section class="card member" id="memberView" hidden>
     <h1 id="hello">Halo!</h1>
     <p class="sub" id="who"></p>
-    <!-- GANTI bagian ini dengan isi/materi produk kamu, atau aktifkan REDIRECT_URL di script -->
-    <div class="box">Area member. Ganti kotak ini dengan materi, link video, atau link grup kamu.</div>
-    <button class="ghost" id="logout">Keluar</button>
+    <a class="main" id="open" href="#" style="display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;margin-bottom:12px">Buka Fashion Studio</a>
+    <button class="ghost" id="logout">Keluar / ganti akun</button>
   </section>
 </main>
 <footer>Belum punya akses? Beli produknya di Lynk terlebih dahulu.</footer>
@@ -72,8 +71,11 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
 
-  const showMember = (user) => {
-    if (REDIRECT_URL) { location.href = REDIRECT_URL; return; }
+  // redirect=true hanya tepat setelah login berhasil. Kalau sesi lama masih tersimpan,
+  // halaman login tetap tampil (dengan tombol lanjut + keluar), tidak langsung dilempar.
+  const showMember = (user, redirect = false) => {
+    if (REDIRECT_URL && redirect) { location.href = REDIRECT_URL; return; }
+    if (REDIRECT_URL) $("open").href = REDIRECT_URL; else $("open").hidden = true;
     const name = user.user_metadata?.full_name || "";
     $("hello").textContent = name ? `Halo, ${name}!` : "Halo!";
     $("who").textContent = `Kamu masuk sebagai ${user.email}`;
@@ -106,7 +108,7 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
         ? "Email atau password salah. Pastikan email sama dengan saat checkout, dan password = 6 digit terakhir no HP."
         : "Gagal masuk: " + error.message);
     }
-    showMember(data.user);
+    showMember(data.user, true);
   });
 
   $("logout").addEventListener("click", async () => { await sb.auth.signOut(); showLogin(); });
