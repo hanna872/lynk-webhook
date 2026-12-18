@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Login · Fashion Studio</title>
+<title>Login · Kursus Prancis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -27,17 +27,18 @@ button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);backgro
 .msg{margin-top:16px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
 .msg.err{display:block;background:color-mix(in srgb,var(--red) 12%,transparent);color:light-dark(#a3141c,#ff8a90)}
 .member h1{font-size:28px}
+.prod{display:flex;align-items:center;justify-content:center;text-decoration:none;margin:0 0 12px;padding:0 16px;text-align:center}
 .member .box{margin:20px 0;padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
 footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>FASHION STUDIO<small>GRAMMAR CHALLENGE · FRANÇAIS A1</small></header>
+<header><span id="brand">KURSUS PRANCIS</span><small id="brandSub">AREA MEMBER · FRANÇAIS</small></header>
 <main>
   <section class="card" id="loginView">
     <h1>Bienvenue, <em>membre</em></h1>
-    <p class="sub">Masuk untuk memulai Fashion Studio Grammar Challenge.</p>
+    <p class="sub" id="intro">Masuk untuk membuka kelas yang sudah kamu beli.</p>
     <form id="form" novalidate>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" placeholder="email yang dipakai saat checkout" required>
@@ -55,7 +56,8 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
   <section class="card member" id="memberView" hidden>
     <h1 id="hello">Halo!</h1>
     <p class="sub" id="who"></p>
-    <a class="main" id="open" href="#" style="display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;margin-bottom:12px">Buka Fashion Studio</a>
+    <div id="list"></div>
+    <div class="box" id="none" hidden></div>
     <button class="ghost" id="logout">Keluar / ganti akun</button>
   </section>
 </main>
@@ -66,19 +68,58 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
 {
   const SUPABASE_URL = "https://anjblaomwfalotnqrnhl.supabase.co";
   const SUPABASE_KEY = "sb_publishable_BuOEpIRh5s357RDJUtyXQg_WDDT33rn"; // publishable key: aman ditaruh di halaman publik
-  const REDIRECT_URL = "https://hidden-cell-cf12.hanna-6a4.workers.dev/"; // isi jika setelah login mau diarahkan ke halaman lain, contoh: "https://domainkamu.com/materi"
+
+  // Link per produk: /login/?p=<slug>. Tanpa ?p, pembeli melihat semua kelas miliknya.
+  // Daftar produk dan link kelasnya ada di tabel public.products. Link kelas hanya
+  // dikirim ke akun yang sudah membeli produk itu (dijaga RLS di Supabase).
+  const slug = (new URLSearchParams(location.search).get("p") || "").trim().toLowerCase();
 
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
+  let wantedTitle = "";
+
+  if (slug) {
+    sb.rpc("product_public", { p_slug: slug }).then(({ data }) => {
+      const p = Array.isArray(data) ? data[0] : null;
+      if (!p) return;
+      wantedTitle = p.title;
+      $("intro").textContent = "Masuk untuk membuka " + p.title + ".";
+      $("brandSub").textContent = p.title.toUpperCase();
+      document.title = "Login · " + p.title;
+    });
+  }
+
+  const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
 
   // redirect=true hanya tepat setelah login berhasil. Kalau sesi lama masih tersimpan,
   // halaman login tetap tampil (dengan tombol lanjut + keluar), tidak langsung dilempar.
-  const showMember = (user, redirect = false) => {
-    if (REDIRECT_URL && redirect) { location.href = REDIRECT_URL; return; }
-    if (REDIRECT_URL) $("open").href = REDIRECT_URL; else $("open").hidden = true;
+  const showMember = async (user, redirect = false) => {
+    const { data: owned, error } = await sb.from("products").select("slug, title, access_url").order("created_at");
+    const list = (owned || []).filter((p) => safeUrl(p.access_url));
+    const target = slug ? list.find((p) => p.slug === slug) : (list.length === 1 ? list[0] : null);
+    if (redirect && target) { location.href = target.access_url; return; }
+
     const name = user.user_metadata?.full_name || "";
     $("hello").textContent = name ? `Halo, ${name}!` : "Halo!";
     $("who").textContent = `Kamu masuk sebagai ${user.email}`;
+
+    const box = $("list"); box.textContent = "";
+    for (const p of list) {
+      const a = document.createElement("a");
+      a.className = "main prod"; a.href = p.access_url; a.textContent = "Buka " + p.title;
+      box.appendChild(a);
+    }
+    const none = $("none");
+    if (error) { none.hidden = false; none.textContent = "Daftar kelas belum bisa dimuat. Coba muat ulang halaman ini."; }
+    else if (slug && !target) {
+      none.hidden = false;
+      none.textContent = (wantedTitle ? "Akun ini belum memiliki " + wantedTitle + ". " : "Akun ini belum memiliki produk ini. ")
+        + "Pastikan kamu masuk dengan email yang sama seperti saat membeli di Lynk.";
+    } else if (!list.length) {
+      none.hidden = false;
+      none.textContent = "Belum ada kelas di akun ini. Kalau kamu baru saja membayar, tunggu sebentar lalu muat ulang halaman.";
+    } else none.hidden = true;
+
     $("loginView").hidden = true;
     $("memberView").hidden = false;
   };
@@ -102,13 +143,14 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
     if (!email || !password) return err("Isi email dan password dulu.");
     $("submit").disabled = true; $("submit").textContent = "Memeriksa...";
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    $("submit").disabled = false; $("submit").textContent = "Masuk";
     if (error) {
+      $("submit").disabled = false; $("submit").textContent = "Masuk";
       return err(/invalid/i.test(error.message)
         ? "Email atau password salah. Pastikan email sama dengan saat checkout, dan password = 6 digit terakhir no HP."
         : "Gagal masuk: " + error.message);
     }
-    showMember(data.user, true);
+    await showMember(data.user, true);
+    $("submit").disabled = false; $("submit").textContent = "Masuk";
   });
 
   $("logout").addEventListener("click", async () => { await sb.auth.signOut(); showLogin(); });

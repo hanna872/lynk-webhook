@@ -4,10 +4,13 @@
 //
 // Secrets / env yang dipakai:
 //   LYNK_MERCHANT_KEY   (wajib)  merchant key dari dashboard Lynk.id
-//   LYNK_PRODUCT_TITLE  (opsional) judul produk di Lynk. Boleh beberapa, pisahkan koma.
-//                       Kosong = semua produk memberi akses.
+//   LYNK_PRODUCT_TITLE  (cadangan) hanya dipakai kalau tabel public.products tidak bisa dibaca.
 //   PASSWORD_DIGITS     (opsional) jumlah digit akhir no HP untuk password. Default 6.
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  (otomatis tersedia di Supabase)
+//
+// Daftar produk yang memberi akses ada di tabel public.products (judul persis seperti di Lynk).
+// Setiap pembelian produk yang cocok dicatat di public.purchases, sehingga halaman login
+// tahu kelas mana saja yang boleh dibuka pembeli itu.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -96,13 +99,23 @@ Deno.serve(async (req) => {
     .from("lynk_orders").select("status").eq("ref_id", refId).maybeSingle();
   if (existing) return json(200, { ok: true, duplicate: true, status: existing.status });
 
-  // 4) Cek apakah produk yang dibeli termasuk produk yang memberi akses
-  const wanted = (Deno.env.get("LYNK_PRODUCT_TITLE") ?? "")
-    .split(",").map(norm).filter(Boolean);
-  const matches = wanted.length === 0 || titles.some((t) => wanted.includes(norm(t)));
-  if (!matches) {
-    await supabase.from("lynk_orders").insert({ ...baseRow, status: "ignored_product" });
-    return json(200, { ok: true, ignored: "produk tidak terdaftar", titles });
+  // 4) Cek produk yang dibeli terhadap daftar produk di tabel public.products
+  const { data: prods, error: prodErr } = await supabase
+    .from("products").select("id, title, active");
+  let matched: { id: number; title: string }[] = [];
+  if (prodErr) {
+    console.error("Gagal membaca tabel products:", prodErr.message);
+    const wanted = (Deno.env.get("LYNK_PRODUCT_TITLE") ?? "").split(",").map(norm).filter(Boolean);
+    if (!wanted.length || !titles.some((t) => wanted.includes(norm(t)))) {
+      await supabase.from("lynk_orders").insert({ ...baseRow, status: "error", note: "tabel products tidak terbaca" });
+      return json(500, { ok: false, error: "products table unavailable" });
+    }
+  } else {
+    matched = (prods ?? []).filter((p: any) => p.active && titles.some((t) => norm(t) === norm(p.title)));
+    if (!matched.length) {
+      await supabase.from("lynk_orders").insert({ ...baseRow, status: "ignored_product" });
+      return json(200, { ok: true, ignored: "produk tidak terdaftar", titles });
+    }
   }
 
   if (!email) {
@@ -139,6 +152,18 @@ Deno.serve(async (req) => {
       status = "error";
       note = createErr.message;
       console.error("Gagal membuat user:", createErr.message);
+    }
+  }
+
+  // 7) Catat produk yang sekarang dimiliki pembeli ini
+  if (userId && matched.length) {
+    const { error: purErr } = await supabase.from("purchases").upsert(
+      matched.map((p) => ({ user_id: userId, product_id: p.id, ref_id: refId })),
+      { onConflict: "user_id,product_id", ignoreDuplicates: true },
+    );
+    if (purErr) {
+      console.error("Gagal mencatat purchases:", purErr.message);
+      note = (note ? note + "; " : "") + "gagal mencatat akses produk: " + purErr.message;
     }
   }
 

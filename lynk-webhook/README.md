@@ -1,5 +1,22 @@
 # Lynk.id → Supabase Webhook
 
+## Banyak produk (baru)
+
+Setiap produk punya baris sendiri di tabel `public.products`:
+
+| Kolom | Isi |
+|---|---|
+| `title` | Judul produk **persis** seperti di Lynk |
+| `slug` | Nama pendek untuk link login, contoh `paris-adventure` |
+| `access_url` | Link kelas tujuan setelah login (harus `https://`) |
+| `active` | `false` = berhenti memberi akses ke pembeli baru |
+
+- Webhook hanya membuat akun untuk produk yang ada (dan aktif) di tabel ini, lalu mencatat haknya di `public.purchases`.
+- Link login per produk: `https://hanna872.github.io/lynk-webhook/login/?p=<slug>`. Tanpa `?p`, pembeli melihat semua kelas miliknya.
+- Link kelas hanya terlihat oleh akun yang sudah membeli produk itu (RLS).
+- `LYNK_PRODUCT_TITLE` sekarang hanya cadangan kalau tabel `products` gagal dibaca.
+- Cara termudah menambah produk: aplikasi **Peluncur produk digital** di Claude.
+
 Setiap ada pembelian yang sudah dibayar di Lynk.id, webhook ini otomatis membuat akun login di Supabase untuk pembeli.
 
 ## URL Webhook
