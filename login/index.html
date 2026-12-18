@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login Member</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f8,#11131a);--card:light-dark(#fff,#1b1e28);--ink:light-dark(#151823,#eef0f5);--muted:light-dark(#5d6475,#a3a9b8);--line:light-dark(#d9dce4,#2e3241);--blue:#1f3fbf;--red:#e0313b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{height:8px;background:linear-gradient(90deg,var(--blue) 0 33.3%,#fff 33.3% 66.6%,var(--red) 66.6%)}
+main{display:grid;place-items:center;padding:32px 16px}
+.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 28px;box-shadow:0 10px 40px rgb(0 0 0 / .06)}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px;font-weight:700}
+p.sub{margin:0 0 24px;color:var(--muted)}
+label{display:block;font-weight:500;margin:16px 0 6px}
+input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+input:focus{outline:3px solid color-mix(in srgb,var(--blue) 35%,transparent);border-color:var(--blue)}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:8px;cursor:pointer}
+.hint{font-size:14px;color:var(--muted);margin-top:6px}
+button.main{width:100%;margin-top:24px;min-height:48px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.main:disabled{opacity:.6;cursor:wait}
+button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.msg{margin-top:16px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
+.msg.err{display:block;background:color-mix(in srgb,var(--red) 12%,transparent);color:light-dark(#a3141c,#ff8a90)}
+.member h1{font-size:28px}
+.member .box{margin:20px 0;padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header></header>
+<main>
+  <section class="card" id="loginView">
+    <h1>Login Member</h1>
+    <p class="sub">Masuk untuk mengakses materi yang sudah kamu beli.</p>
+    <form id="form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" placeholder="email yang dipakai saat checkout" required>
+      <label for="password">Password</label>
+      <div class="pw">
+        <input id="password" type="password" inputmode="numeric" autocomplete="current-password" placeholder="6 digit terakhir no HP" required>
+        <button type="button" id="toggle" aria-label="Tampilkan password">Lihat</button>
+      </div>
+      <div class="hint">Password = 6 digit terakhir nomor HP yang kamu isi saat checkout di Lynk.</div>
+      <button class="main" id="submit" type="submit">Masuk</button>
+      <div class="msg" id="msg" role="alert"></div>
+    </form>
+  </section>
+
+  <section class="card member" id="memberView" hidden>
+    <h1 id="hello">Halo!</h1>
+    <p class="sub" id="who"></p>
+    <!-- GANTI bagian ini dengan isi/materi produk kamu, atau aktifkan REDIRECT_URL di script -->
+    <div class="box">Area member. Ganti kotak ini dengan materi, link video, atau link grup kamu.</div>
+    <button class="ghost" id="logout">Keluar</button>
+  </section>
+</main>
+<footer>Belum punya akses? Beli produknya di Lynk terlebih dahulu.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+  const SUPABASE_URL = "https://anjblaomwfalotnqrnhl.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_BuOEpIRh5s357RDJUtyXQg_WDDT33rn"; // publishable key: aman ditaruh di halaman publik
+  const REDIRECT_URL = ""; // isi jika setelah login mau diarahkan ke halaman lain, contoh: "https://domainkamu.com/materi"
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+
+  const showMember = (user) => {
+    if (REDIRECT_URL) { location.href = REDIRECT_URL; return; }
+    const name = user.user_metadata?.full_name || "";
+    $("hello").textContent = name ? `Halo, ${name}!` : "Halo!";
+    $("who").textContent = `Kamu masuk sebagai ${user.email}`;
+    $("loginView").hidden = true;
+    $("memberView").hidden = false;
+  };
+  const showLogin = () => {
+    $("memberView").hidden = true;
+    $("loginView").hidden = false;
+  };
+  const err = (t) => { const m = $("msg"); m.textContent = t; m.className = "msg err"; };
+
+  $("toggle").addEventListener("click", () => {
+    const p = $("password"), show = p.type === "password";
+    p.type = show ? "text" : "password";
+    $("toggle").textContent = show ? "Sembunyi" : "Lihat";
+  });
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("msg").className = "msg";
+    const email = $("email").value.trim().toLowerCase();
+    const password = $("password").value.trim();
+    if (!email || !password) return err("Isi email dan password dulu.");
+    $("submit").disabled = true; $("submit").textContent = "Memeriksa...";
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    $("submit").disabled = false; $("submit").textContent = "Masuk";
+    if (error) {
+      return err(/invalid/i.test(error.message)
+        ? "Email atau password salah. Pastikan email sama dengan saat checkout, dan password = 6 digit terakhir no HP."
+        : "Gagal masuk: " + error.message);
+    }
+    showMember(data.user);
+  });
+
+  $("logout").addEventListener("click", async () => { await sb.auth.signOut(); showLogin(); });
+
+  sb.auth.getSession().then(({ data }) => { if (data.session) showMember(data.session.user); });
+}
+</script>
+</body>
+</html>
