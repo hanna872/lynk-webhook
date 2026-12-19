@@ -7,21 +7,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5efe9,#1a1716);--card:light-dark(#fbf8f5,#24201e);--ink:light-dark(#1c1a19,#f3ede7);--muted:light-dark(#6f6660,#b5aba3);--line:light-dark(#e0d5cb,#3a3330);--blue:light-dark(#1c1a19,#f3ede7);--red:#b47c72}
+:root{color-scheme:light dark;--fh:"Cormorant Garamond",Georgia,serif;--fb:Jost,system-ui,sans-serif;--r:0px;--bg:light-dark(#f5efe9,#1a1716);--card:light-dark(#fbf8f5,#24201e);--ink:light-dark(#1c1a19,#f3ede7);--muted:light-dark(#6f6660,#b5aba3);--line:light-dark(#e0d5cb,#3a3330);--blue:light-dark(#1c1a19,#f3ede7);--red:#b47c72}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 var(--fb);display:grid;grid-template-rows:auto 1fr auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{padding:18px 24px;border-bottom:1px solid var(--line);font:500 22px/1 "Cormorant Garamond",serif;letter-spacing:.2em}header small{display:block;font:400 11px/1.6 Jost,sans-serif;letter-spacing:.18em;color:var(--muted);margin-top:4px}
+header{padding:18px 24px;border-bottom:1px solid var(--line);font:500 22px/1 var(--fh);letter-spacing:.2em}header small{display:block;font:400 11px/1.6 var(--fb);letter-spacing:.18em;color:var(--muted);margin-top:4px}
 main{display:grid;place-items:center;padding:32px 16px}
-.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);padding:36px 28px}
-h1{font:500 44px/1.05 "Cormorant Garamond",serif;margin:0 0 8px}h1 em{color:var(--red)}
+.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);padding:36px 28px;border-radius:var(--r)}
+h1{font:500 44px/1.05 var(--fh);margin:0 0 8px}h1 em{color:var(--red)}
 p.sub{margin:0 0 24px;color:var(--muted)}
 label{display:block;font-weight:500;margin:16px 0 6px}
-input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink)}
+input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:calc(var(--r) * .6);background:transparent;color:var(--ink)}
 input:focus{outline:3px solid color-mix(in srgb,var(--blue) 35%,transparent);border-color:var(--blue)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:8px;cursor:pointer}
 .hint{font-size:14px;color:var(--muted);margin-top:6px}
-button.main,a.main{width:100%;margin-top:24px;min-height:52px;border:0;background:var(--ink);color:var(--bg);font:500 14px Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;cursor:pointer}
+button.main,a.main{width:100%;margin-top:24px;min-height:52px;border:0;background:var(--btn,var(--ink));color:var(--btnInk,var(--bg));font:500 14px var(--fb);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;border-radius:calc(var(--r) * .6)}
 button.main:disabled{opacity:.6;cursor:wait}
 button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .msg{margin-top:16px;padding:10px 12px;border-radius:8px;font-size:15px;display:none}
@@ -31,13 +31,14 @@ button.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);backgro
 .member .box{margin:20px 0;padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
 footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
 [hidden]{display:none!important}
+body.wait main{visibility:hidden;animation:show 0s 3s forwards}@keyframes show{to{visibility:visible}}
 </style>
 </head>
-<body>
+<body class="wait">
 <header><span id="brand">KURSUS PRANCIS</span><small id="brandSub">AREA MEMBER · FRANÇAIS</small></header>
 <main>
   <section class="card" id="loginView">
-    <h1>Bienvenue, <em>membre</em></h1>
+    <h1 id="headline">Bienvenue, <em>membre</em></h1>
     <p class="sub" id="intro">Masuk untuk membuka kelas yang sudah kamu beli.</p>
     <form id="form" novalidate>
       <label for="email">Email</label>
@@ -84,16 +85,56 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
   const $ = (id) => document.getElementById(id);
   let wantedTitle = "";
 
+  // Tampilan per produk (warna, huruf, judul) diatur dari aplikasi Peluncur produk
+  // dan disimpan di kolom products.theme.
+  const hex = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+  const fontName = (v) => (typeof v === "string" && /^[A-Za-z0-9 ]{2,40}$/.test(v) ? v.trim() : null);
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+  function applyTheme(t) {
+    if (!t || typeof t !== "object") return;
+    const r = document.documentElement.style;
+    const bg = hex(t.bg), card = hex(t.card), ink = hex(t.ink), accent = hex(t.accent);
+    if (bg && ink) {
+      r.setProperty("--bg", bg); r.setProperty("--ink", ink); r.setProperty("--blue", ink);
+      r.setProperty("--card", card || bg);
+      r.setProperty("--muted", `color-mix(in srgb, ${ink} 62%, ${bg})`);
+      r.setProperty("--line", `color-mix(in srgb, ${ink} 16%, ${bg})`);
+      r.colorScheme = lum(bg) < 0.5 ? "dark" : "light";
+    }
+    if (accent) {
+      r.setProperty("--red", accent);
+      r.setProperty("--btn", accent);
+      r.setProperty("--btnInk", lum(accent) < 0.6 ? "#ffffff" : "#141110");
+    }
+    if (Number.isFinite(t.radius)) r.setProperty("--r", Math.max(0, Math.min(28, t.radius)) + "px");
+    const fh = fontName(t.fontHead), fb = fontName(t.fontBody);
+    const fams = [fh, fb].filter(Boolean);
+    if (fams.length) {
+      const l = document.createElement("link"); l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?" + [...new Set(fams)].map((f) => "family=" + encodeURIComponent(f).replace(/%20/g, "+") + ":wght@400;500;700").join("&") + "&display=swap";
+      document.head.appendChild(l);
+    }
+    if (fh) r.setProperty("--fh", `"${fh}", Georgia, serif`);
+    if (fb) r.setProperty("--fb", `"${fb}", system-ui, sans-serif`);
+    const txt = (id, v, max) => { if (typeof v === "string" && v.trim()) $(id).textContent = v.trim().slice(0, max); };
+    txt("brand", t.brand, 60); txt("brandSub", t.tagline, 80); txt("intro", t.intro, 160);
+    if (typeof t.headline === "string" && t.headline.trim()) $("headline").textContent = t.headline.trim().slice(0, 60);
+  }
+  const reveal = () => document.body.classList.remove("wait");
   if (slug) {
+    setTimeout(reveal, 2500);
     sb.rpc("product_public", { p_slug: slug }).then(({ data }) => {
       const p = Array.isArray(data) ? data[0] : null;
-      if (!p) return;
-      wantedTitle = p.title;
-      $("intro").textContent = "Masuk untuk membuka " + p.title + ".";
-      $("brandSub").textContent = p.title.toUpperCase();
-      document.title = "Login · " + p.title;
-    });
-  }
+      if (p) {
+        wantedTitle = p.title;
+        $("intro").textContent = "Masuk untuk membuka " + p.title + ".";
+        $("brandSub").textContent = p.title.toUpperCase();
+        document.title = "Login · " + p.title;
+        applyTheme(p.theme);
+      }
+      reveal();
+    }, reveal);
+  } else reveal();
 
   const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
 
