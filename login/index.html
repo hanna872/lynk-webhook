@@ -118,8 +118,10 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:16px}
     $("hello").textContent = name ? `Halo, ${name}!` : "Halo!";
     $("who").textContent = `Kamu masuk sebagai ${user.email}`;
 
+    // Halaman login khusus produk (?p=...) hanya menampilkan produk itu saja.
+    const shown = slug ? (target ? [target] : []) : list;
     const box = $("list"); box.textContent = "";
-    for (const p of list) {
+    for (const p of shown) {
       const a = document.createElement("a");
       a.className = "main prod"; a.href = p.access_url; a.textContent = "Buka " + p.title;
       box.appendChild(a);
